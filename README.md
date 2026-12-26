@@ -2,6 +2,8 @@
 
 An interactive 3D mechanical keyboard you can type on, built with Three.js. Click the keys or use your own keyboard: each one moves, lights up and makes a sound.
 
+**Try it: [samurai3dkeyboard.pages.dev](https://samurai3dkeyboard.pages.dev)**
+
 Every mesh, painted texture and key sound is generated in code. There are no imported 3D models, image textures or audio samples.
 
 ![The Samurai keyboard with cream and black keycaps, red underglow and a samurai mask](docs/hero.jpg)
@@ -42,7 +44,7 @@ Open http://localhost:5173. The controls appear at once; the keyboard follows af
 | `npm run preview` | Serves the built site locally |
 | `npm test` | Runs the layout and sound synthesis tests |
 
-The build uses relative paths, so `dist/` can be hosted from any folder on a static web server.
+The build uses relative paths, so `dist/` can be hosted from any folder on a static web server. The live site runs on Cloudflare Pages, which rebuilds it on every push to `main`.
 
 ## Controls
 
