@@ -9,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { glowUniforms } from './lighting.js';
 import { FEET } from './chassis.js';
 import { clamp } from './geo.js';
+import { VIEWS } from './options.js';
 
 const BG = '#1e1a1e';
 export const DETAIL = 1;
@@ -32,7 +33,7 @@ vec3 CustomToneMapping( vec3 color ) {
 THREE.ShaderChunk.opaque_fragment += '\ngl_FragColor.rgb = min( gl_FragColor.rgb, vec3( 2.4 ) );';
 
 /** Softboxes for image-based reflections: long highlights across caps and lacquer. */
-function studio(renderer) {
+function studio() {
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.075, 0.07, 0.075), side: THREE.BackSide })));
   const card = (w, h, x, y, z, k, tint = [1, 1, 1]) => {
@@ -45,9 +46,7 @@ function studio(renderer) {
   card(5, 16, 20, 7, -2, 2.2, [0.92, 0.95, 1]);
   card(26, 4, 0, 5, 20, 1.5, [1, 0.93, 0.88]);
   card(26, 14, 0, -16, -4, 0.45, [1, 0.95, 0.93]);
-  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(s, 0.035);
-  pm.dispose(); s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-  return rt;
+  return s;
 }
 
 const deskShader = {
@@ -85,18 +84,8 @@ const deskShader = {
     }`,
 };
 
-export const VIEWS = {
-  hero: { label: 'Three-quarter', az: -13, el: 50 },
-  top: { label: 'Top', az: 0, el: 89.2 },
-  front: { label: 'Front', az: 0, el: 11 },
-  rear: { label: 'Rear', az: 180, el: 14 },
-  left: { label: 'Left', az: -90, el: 14 },
-  right: { label: 'Right', az: 90, el: 14 },
-  close: { label: 'Close-up', az: -14, el: 42, target: [-4.6, 1.4, -0.5], dist: 6.4 },
-  under: { label: 'Underside', az: 180, el: -66 },
-};
-
-export function createStage(canvas) {
+/** surface receives pointer events for the camera; screen is { W, H, dpr, calm, free }. */
+export function createStage(canvas, surface, screen) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.CustomToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -105,8 +94,21 @@ export function createStage(canvas) {
   renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG);
-  const envRT = studio(renderer);
-  scene.environment = envRT.texture; scene.environmentIntensity = 0.85;
+  scene.environmentIntensity = 0.85; let envRT = null;
+
+  // ── Start-up without stalls ───────────────────────────────────────────
+  // Shaders compile in parallel, and the GPU gets its work in small steps, so the page stays fluid meanwhile.
+  const gl = renderer.getContext(), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function drained() { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); do await nap(2); while (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED); gl.deleteSync(f); }
+  const compile = (list) => { const s = new THREE.Scene(), g = new THREE.PlaneGeometry(); g.deleteAttribute('normal'); s.add(...list.map((m) => new THREE.Mesh(g, m))); return renderer.compileAsync(s, new THREE.OrthographicCamera()); };
+  // The reflection filter is by far the slowest shader: start it now, use it once the model is built.
+  const pmrem = new THREE.PMREMGenerator(renderer); let filters = null, stand = null; const softboxes = studio();
+  if (pmrem._setSize && pmrem._allocateTargets) { // internal to three, hence the check; without them it only compiles later
+    pmrem._setSize(256); stand = pmrem._allocateTargets(); renderer.setRenderTarget(stand);
+    const backdrop = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ name: 'PMREM.Background', side: THREE.BackSide })); softboxes.add(backdrop);
+    filters = Promise.all([compile([pmrem._ggxMaterial, pmrem._blurMaterial]), renderer.compileAsync(softboxes, new THREE.PerspectiveCamera())]);
+    softboxes.remove(backdrop); renderer.setRenderTarget(null);
+  }
 
   const board = new THREE.Group(); // everything that belongs to the keyboard
   board.rotation.x = TILT; board.position.y = FEET.front * Math.cos(TILT) + 2.5 * Math.sin(TILT);
@@ -132,7 +134,7 @@ export function createStage(canvas) {
   // ── Camera ────────────────────────────────────────────────────────────
   const camera = new THREE.PerspectiveCamera(28, 1, 0.08, 140);
   camera.layers.enable(DETAIL); // small parts the desk mirror can skip
-  const controls = new OrbitControls(camera, canvas);
+  const controls = new OrbitControls(camera, surface);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.085, rotateSpeed: 0.62, zoomSpeed: 0.85, panSpeed: 0.8, zoomToCursor: true, minDistance: 2.1, maxDistance: 80, minPolarAngle: 0.01, maxPolarAngle: Math.PI - 0.08 });
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
   controls.listenToKeyEvents = () => {};
@@ -154,7 +156,7 @@ export function createStage(canvas) {
     camera.lookAt(controls.target);
   }
 
-  const free = { x: 0, y: 0, w: 1, h: 1 }; let W = 1, H = 1;
+  const free = { x: 0, y: 0, w: 1, h: 1 }; let W = 1, H = 1, dpr = 1, hidden = false;
   const bounds = new THREE.Box3(new THREE.Vector3(-9.35, 0, -4.7), new THREE.Vector3(8.6, 2.2, 4.1));
   /** Distance and centre that frame the board inside the unobstructed part of the window. */
   function frameFor(v) {
@@ -177,7 +179,7 @@ export function createStage(canvas) {
   }
 
   let tween = null, current = 'hero';
-  const sph = new THREE.Spherical(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const sph = new THREE.Spherical();
   function goTo(name, instant = false) {
     current = name;
     { // drop leftover drag inertia, otherwise it nudges the camera once the move ends
@@ -188,7 +190,7 @@ export function createStage(canvas) {
     const to = new THREE.Spherical().setFromVector3(f.back.clone().multiplyScalar(f.dist));
     to.phi = clamp(to.phi, 0.012, Math.PI - 0.09);
     if (Math.abs(VIEWS[name].az) < 1 && to.phi < 0.05) to.theta = 0;
-    if (instant || calm.matches) { controls.target.copy(f.target); camera.position.setFromSpherical(to).add(f.target); camera.lookAt(f.target); controls.update(); tween = null; return; }
+    if (instant || screen.calm) { controls.target.copy(f.target); camera.position.setFromSpherical(to).add(f.target); camera.lookAt(f.target); controls.update(); tween = null; return; }
     sph.setFromVector3(camera.position.clone().sub(controls.target));
     let dth = (to.theta - sph.theta) % (2 * Math.PI); if (dth > Math.PI) dth -= 2 * Math.PI; if (dth < -Math.PI) dth += 2 * Math.PI;
     tween = { t: 0, dur: 0.95 + Math.min(0.5, Math.abs(dth) * 0.16), from: { theta: sph.theta, phi: sph.phi, r: sph.radius, target: controls.target.clone() }, dth, to, target: f.target };
@@ -214,7 +216,7 @@ export function createStage(canvas) {
   let changed = false;
   controls.addEventListener('change', () => { changed = true; });
   controls.addEventListener('start', () => { tween = null; });
-  canvas.addEventListener('wheel', () => { tween = null; }, { passive: true });
+  surface.addEventListener('wheel', () => { tween = null; });
 
   // ── Post ──────────────────────────────────────────────────────────────
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
@@ -226,10 +228,9 @@ export function createStage(canvas) {
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   let quality = 1;
-  function resize(region) {
-    if (region) Object.assign(free, region);
-    W = window.innerWidth; H = window.innerHeight;
-    const pr = clamp(Math.min(window.devicePixelRatio, 2) * quality, 0.6, 2);
+  function resize(s) {
+    if (s) { Object.assign(screen, s); Object.assign(free, s.free); ({ W, H, dpr } = s); surface.clientWidth = W; surface.clientHeight = H; }
+    const pr = clamp(Math.min(dpr, 2) * quality, 0.6, 2);
     renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
     composer.setPixelRatio(pr); composer.setSize(W, H);
     bloom.setSize((W * pr) / 2, (H * pr) / 2);
@@ -246,7 +247,7 @@ export function createStage(canvas) {
   let acc = 0, n = 0, raises = 0;
   function setMirror(v) { desk.material.uniforms.uMirror.value = v ? 1 : 0; desk.onBeforeRender = v ? mirror : () => {}; }
   function adapt(ms) {
-    if (document.hidden || ms > 120) { acc = n = 0; return false; } // hitches are not a trend
+    if (hidden || ms > 120) { acc = n = 0; return false; } // hitches are not a trend
     acc += ms; if (++n < 90) return false;
     const avg = acc / n, mirrored = desk.material.uniforms.uMirror.value > 0; acc = n = 0;
     if (avg > 24) {
@@ -257,16 +258,30 @@ export function createStage(canvas) {
     return false;
   }
 
-  /** Compile every shader up front, in parallel, against the target it will really render to. */
   async function warmUp() {
+    // Materials only need an environment of the right size to compile, so they need not wait for the real one.
+    const light = () => { envRT = pmrem.fromScene(softboxes, 0.035); scene.environment = envRT.texture; softboxes.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); };
+    if (stand) scene.environment = stand.texture; else light();
     renderer.setRenderTarget(composer.renderTarget1);
-    const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-    const done = renderer.compileAsync(scene, camera);
-    renderer.toneMapping = tone; renderer.setRenderTarget(null);
-    await done;
+    const post = compile([bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]);
+    const all = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
+    await filters; if (stand) { light(); await drained(); }
+    await Promise.all([all, post]);
+    const meshes = [], maps = new Set(); scene.traverse((o) => { if (o.isMesh && o.visible) { meshes.push(o); for (const k of ['map', 'bumpMap']) if (o.material[k]) maps.add(o.material[k]); } });
+    for (const t of maps) { renderer.initTexture(t); await drained(); }
+    // First draws, one material at a time, into a thumbnail nobody sees.
+    const tiny = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 4 }), batches = Map.groupBy ? Map.groupBy(meshes, (m) => m.material) : new Map([[null, meshes]]);
+    for (const m of meshes) m.visible = false;
+    renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(tiny);
+    for (const list of batches.values()) { for (const m of list) m.visible = true; renderer.setRenderTarget(tiny); renderer.render(scene, camera); for (const m of list) m.visible = false; await drained(); }
+    for (const m of meshes) m.visible = true;
+    renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(tiny); renderer.render(scene, camera); await drained();
+    renderer.setRenderTarget(null); tiny.dispose(); stand?.dispose(); pmrem.dispose();
   }
 
-  function dispose() { controls.dispose(); composer.dispose(); bloom.dispose(); desk.dispose(); envRT.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material ?? []).forEach((m) => { m.map?.dispose(); m.dispose(); }); }); renderer.dispose(); }
+  resize(screen);
 
-  return { renderer, scene, board, camera, controls, composer, resize, goTo, stepCamera, adapt, warmUp, blocked, dispose, get view() { return current; }, get quality() { return quality; }, get moving() { return !!tween; } };
+  function dispose() { controls.dispose(); composer.dispose(); bloom.dispose(); desk.dispose(); envRT?.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material ?? []).forEach((m) => { m.map?.dispose(); m.dispose(); }); }); renderer.dispose(); }
+
+  return { renderer, scene, board, camera, controls, composer, resize, setHidden(v) { hidden = v; }, goTo, stepCamera, adapt, warmUp, blocked, dispose, get view() { return current; }, get quality() { return quality; }, get moving() { return !!tween; } };
 }

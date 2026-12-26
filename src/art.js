@@ -10,7 +10,7 @@ export const PAL = {
 };
 
 export function canvas(w, h) {
-  const c = document.createElement('canvas');
+  const c = self.document ? document.createElement('canvas') : new OffscreenCanvas(1, 1);
   c.width = Math.round(w); c.height = Math.round(h);
   return [c, c.getContext('2d')];
 }

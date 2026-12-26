@@ -14,7 +14,7 @@
 
   <header class="bar">
     <div class="brand"><span class="seal" aria-hidden="true">侍</span><h1>Samurai</h1></div>
-    <nav class="views" aria-label="Camera views"></nav>
+    <nav class="views" aria-label="Camera views"><!--views--></nav>
     <div class="tools">
       <button id="lift" type="button" aria-pressed="false">Lift keycaps</button>
       <button id="reset" type="button">Reset camera</button>
@@ -29,25 +29,25 @@
   <aside id="panel" class="panel" aria-label="Customize">
     <section>
       <h2>Lighting</h2>
-      <div class="modes" role="radiogroup" aria-label="Lighting mode"></div>
-      <label class="row" id="color-row"><span>Color</span><input id="color" type="color" value="#e0161d" /></label>
-      <label class="row"><span>Brightness</span><input id="bright" type="range" min="0" max="100" value="75" /><output for="bright">75%</output></label>
+      <div class="modes" role="radiogroup" aria-label="Lighting mode"><!--modes--></div>
+      <label class="row off" id="color-row"><span>Color</span><input id="color" type="color" value="#e0161d" disabled /></label>
+      <label class="row"><span>Brightness</span><input id="bright" type="range" min="0" max="100" value="75" style="--fill:75%" /><output for="bright">75%</output></label>
     </section>
     <section>
       <h2>Switches</h2>
-      <div class="switches" role="radiogroup" aria-label="Switch type"></div>
-      <p class="note" id="switch-note"></p>
+      <div class="switches" role="radiogroup" aria-label="Switch type"><!--switches--></div>
+      <p class="note" id="switch-note">Smooth and quiet, with no bump on the way down.</p>
     </section>
     <section>
       <h2>Sound</h2>
       <label class="row"><span>Key sounds</span><input id="sound" type="checkbox" role="switch" checked /></label>
-      <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="70" /><output for="volume">70%</output></label>
-      <div class="profiles" role="radiogroup" aria-label="Sound profile"></div>
-      <p class="note" id="profile-note"></p>
+      <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="70" style="--fill:70%" /><output for="volume">70%</output></label>
+      <div class="profiles" role="radiogroup" aria-label="Sound profile"><!--profiles--></div>
+      <p class="note" id="profile-note">Foam-filled aluminium.</p>
     </section>
     <section>
       <h2>About this keyboard</h2>
-      <dl id="facts"></dl>
+      <dl id="facts"><!--facts--></dl>
       <p class="note">Click Fn, then F1 to F8, to change lighting from the keyboard. Drag or scroll the knob for volume.</p>
     </section>
   </aside>

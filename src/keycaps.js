@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KEYS, ROW_SCULPT, CAP_Y, PLATE_Y, CENTER, TRAVEL } from './layout.js';
 import { insetPoly, roundPoly, loft, ring, clamp, lerp } from './geo.js';
 import { patch } from './lighting.js';
+import { SWITCH_COLORS } from './options.js';
 import * as art from './art.js';
 
 const GAP = 0.05; // clearance between neighbouring caps
@@ -104,8 +105,6 @@ const bevelBox = (w, d, y0, y1, taper, r = 0.04) => {
   const o = (k, rr) => roundPoly(insetPoly(p, k), rr, 3);
   return loft([ring(o(0, r), y0), ring(o(taper * 0.9, r), y1 - b), ring(o(taper + b, r), y1), ring(o(taper + b + 0.03, r), y1)], { center: [0, y1, 0] });
 };
-
-export const SWITCH_COLORS = { linear: '#c4181f', tactile: '#7d4a2c', clicky: '#1f63b8' };
 
 export function buildKeys(maxAniso) {
   const group = new THREE.Group(); group.name = 'keys';

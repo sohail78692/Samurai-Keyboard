@@ -7,17 +7,6 @@ import { clamp } from './geo.js';
 
 const W = 101, H = 51;
 
-export const MODES = [
-  { id: 'samurai', name: 'Samurai red', color: false },
-  { id: 'static', name: 'Static color', color: true },
-  { id: 'wave', name: 'Rainbow wave', color: false },
-  { id: 'reactive', name: 'Reactive typing', color: true },
-  { id: 'breathing', name: 'Breathing', color: true },
-  { id: 'cycle', name: 'Color cycle', color: false },
-  { id: 'ripple', name: 'Ripple', color: true },
-  { id: 'blossom', name: 'Cherry blossom', color: false },
-];
-
 export const glowUniforms = {
   uGlow: { value: null },
   uKbInv: { value: new THREE.Matrix4() },

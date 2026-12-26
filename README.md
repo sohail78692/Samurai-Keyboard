@@ -33,7 +33,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The first load can take several seconds while the graphics compile.
+Open http://localhost:5173. The controls appear at once; the keyboard follows after a few seconds while the graphics compile.
 
 | Command | What it does |
 | --- | --- |
@@ -79,7 +79,7 @@ Tab types a tab in the text field. Press Esc first to move through the page cont
 - **Artwork:** blossoms, pagodas, ink strokes and key legends are painted onto canvases when the page loads.
 - **Lighting:** the RGB engine writes a small light map that the caps, plate, case and desk all sample, so key light spills onto nearby surfaces.
 - **Sound:** each keystroke is modeled from decaying resonances and noise, then played through the Web Audio API.
-- **Performance:** rendering pauses when nothing is moving, and quality adapts if the frame rate drops.
+- **Performance:** the 3D engine runs in a web worker, so the page stays responsive while the keyboard is built. Shaders compile in parallel, rendering pauses when nothing is moving, and quality adapts if the frame rate drops. Browsers without WebGL in workers run the same engine on the page.
 
 ### Project structure
 
@@ -94,10 +94,13 @@ Tab types a tab in the text field. Press Esc first to move through the page cont
 | `src/art.js` | Painted artwork and the legend atlas |
 | `src/lighting.js` | Lighting modes and shader hooks |
 | `src/dsp.js`, `src/audio.js` | Sound synthesis and playback |
-| `src/keyboard.js` | Key movement and modifiers |
+| `src/keyboard.js` | Held keys, modifiers, Caps Lock |
+| `src/motion.js` | Key movement physics |
 | `src/typing.js` | Text field, cursor and statistics |
 | `src/stage.js` | Renderer, lights, desk, camera, post-processing |
-| `src/main.js` | Input events and interface wiring |
+| `src/engine.js`, `src/engine.worker.js` | 3D engine: builds, draws and handles the pointer, in a worker |
+| `src/options.js`, `src/markup.js` | Shared settings; option lists written into the page at build time |
+| `src/main.js` | Typing, settings and interface wiring |
 | `tests/` | Layout and sound tests |
 
 ## Credits

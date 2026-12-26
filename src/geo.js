@@ -1,5 +1,7 @@
 // Small geometry kernel: polygon insets, corner rounding, ring lofts, mitred strips.
 import * as THREE from 'three';
+import { clamp } from './options.js';
+export { clamp };
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -12,7 +14,6 @@ export function rng(seed) {
 }
 
 export const lerp = (a, b, t) => a + (b - a) * t;
-export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 function area(poly) {
