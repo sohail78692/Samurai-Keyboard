@@ -6,6 +6,8 @@ An interactive 3D mechanical keyboard you can type on, built with Three.js. Clic
 
 Every mesh, painted texture and key sound is generated in code. There are no imported 3D models, image textures or audio samples.
 
+[![Preview: the keyboard turns from wireframe to solid, is typed on, and cycles through its lighting modes](docs/preview.webp)](https://samurai3dkeyboard.pages.dev)
+
 ![The Samurai keyboard with cream and black keycaps, red underglow and a samurai mask](docs/hero.jpg)
 
 ## Features
