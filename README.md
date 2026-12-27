@@ -104,6 +104,7 @@ Tab types a tab in the text field. Press Esc first to move through the page cont
 | `src/stage.js` | Renderer, lights, desk, camera, post-processing |
 | `src/engine.js`, `src/engine.worker.js` | 3D engine: builds, draws and handles the pointer, in a worker |
 | `src/options.js`, `src/markup.js` | Shared settings; option lists written into the page at build time |
+| `src/analytics.js` | Google Analytics, on the live site only |
 | `src/main.js` | Typing, settings and interface wiring |
 | `tests/` | Layout and sound tests |
 

@@ -6,6 +6,7 @@ import { KeySound } from './audio.js';
 import { SWITCHES, PROFILES } from './dsp.js';
 import { MODES, clamp } from './options.js';
 import { wavePath } from './markup.js';
+import { countVisit } from './analytics.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -191,9 +192,13 @@ function refit() { clearTimeout(settle); settle = setTimeout(() => { if (now3d.v
 on(window, 'resize', () => { layout(); refit(); });
 on(calm, 'change', layout);
 
+// ── Analytics: after the keyboard is up, so it never competes with it ──
+const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200));
+setTimeout(() => whenIdle(countVisit), 8000); // slow or failed starts still count
+
 // ── The 3D engine ─────────────────────────────────────────────────────────
 const replies = {
-  ready() { document.body.classList.add('ready'); $('#loading').classList.add('done'); },
+  ready() { document.body.classList.add('ready'); $('#loading').classList.add('done'); whenIdle(countVisit); },
   cursor({ c }) { $('#scene').className = c; },
   keydown({ id, bias }) { kb.down(id, 'mouse', { bias }); typing.focus(); },
   keyup({ id, silent }) { kb.up(id, 'mouse', { silent }); },
